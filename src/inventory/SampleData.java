@@ -1,33 +1,41 @@
 package inventory;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Provides a starter inventory of typical sari-sari store items, used the first
- * time the program runs (when no saved CSV file exists yet).
- */
 public final class SampleData {
+    private SampleData() {}
 
-    private SampleData() {
-        // utility class - no instances
+    public static List<Product> create() {
+        return create(LocalDate.now());
     }
 
-    /** @return a fresh list of example products, some deliberately triggering alerts. */
-    public static List<Product> create() {
-        LocalDate today = LocalDate.now();
-        List<Product> list = new ArrayList<>();
-        list.add(new PerishableProduct(1, "Pandesal (pack)", "Bakery", 25.00, 30, 10, today.plusDays(2)));
-        list.add(new PerishableProduct(2, "Fresh Milk 1L", "Dairy", 98.50, 12, 5, today.plusDays(20)));
-        list.add(new PerishableProduct(3, "Sardines 155g", "Canned Goods", 24.00, 60, 15, today.plusMonths(14)));
-        list.add(new PerishableProduct(4, "Yogurt Cup", "Dairy", 32.00, 8, 6, today.minusDays(3)));
-        list.add(new PerishableProduct(5, "Instant Noodles", "Canned Goods", 14.00, 4, 20, today.plusMonths(6)));
-        list.add(new NonPerishableProduct(6, "Bath Soap", "Toiletries", 38.00, 40, 10));
-        list.add(new NonPerishableProduct(7, "Shampoo Sachet", "Toiletries", 8.00, 150, 50));
-        list.add(new NonPerishableProduct(8, "AA Batteries (2pc)", "Household", 45.00, 0, 5));
-        list.add(new NonPerishableProduct(9, "Ballpen (Black)", "School Supplies", 12.00, 75, 20));
-        list.add(new NonPerishableProduct(10, "Candle", "Household", 10.00, 3, 10));
-        return list;
+    static List<Product> create(LocalDate today) {
+        if (today == null) {
+            throw new IllegalArgumentException("today must not be null");
+        }
+
+        return List.of(
+            new PerishableProduct(1, "Pandesal (pack)", "Bakery",
+                25.00, 30, 10, today.plusDays(2)),
+            new PerishableProduct(2, "Fresh Milk 1L", "Dairy",
+                98.50, 12, 5, today.plusDays(20)),
+            new PerishableProduct(3, "Sardines 155g", "Canned Goods",
+                24.00, 60, 15, today.plusMonths(14)),
+            new PerishableProduct(4, "Yogurt Cup", "Dairy",
+                32.00, 8, 6, today.minusDays(3)),
+            new PerishableProduct(5, "Instant Noodles", "Canned Goods",
+                14.00, 4, 20, today.plusMonths(6)),
+            new NonPerishableProduct(6, "Bath Soap", "Toiletries",
+                38.00, 40, 10),
+            new NonPerishableProduct(7, "Shampoo Sachet", "Toiletries",
+                8.00, 150, 50),
+            new NonPerishableProduct(8, "AA Batteries (2pc)", "Household",
+                45.00, 0, 5),
+            new NonPerishableProduct(9, "Ballpen (Black)", "School Supplies",
+                12.00, 75, 20),
+            new NonPerishableProduct(10, "Candle", "Household",
+                10.00, 3, 10)
+        );
     }
 }
