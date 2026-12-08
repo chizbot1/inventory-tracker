@@ -1,15 +1,19 @@
 package inventory;
 
 import java.time.LocalDate;
+import java.util.Objects;
 
 /**
  * A product that spoils, such as canned goods, bread or milk.
  * It carries an expiration date and raises expiry alerts.
  */
-public class PerishableProduct extends Product {
+public final class PerishableProduct extends Product {
 
     /** Number of days before expiry at which the "expires soon" alert starts. */
     public static final int NEAR_EXPIRY_DAYS = 7;
+
+    private static final LocalDate MIN_EXPIRY_DATE = LocalDate.of(2000, 1, 1);
+    private static final int MAX_EXPIRY_YEARS = 20;
 
     private LocalDate expiryDate;
 
@@ -25,8 +29,14 @@ public class PerishableProduct extends Product {
      * @param expiryDate        expiration date (required)
      * @throws InvalidProductException if any value is invalid
      */
-    public PerishableProduct(int id, String name, String category, double price,
-                             int quantity, int lowStockThreshold, LocalDate expiryDate) {
+    public PerishableProduct(
+            int id,
+            String name,
+            String category,
+            double price,
+            int quantity,
+            int lowStockThreshold,
+            LocalDate expiryDate) {
         super(id, name, category, price, quantity, lowStockThreshold);
         setExpiryDate(expiryDate);
     }
@@ -35,16 +45,21 @@ public class PerishableProduct extends Product {
      * Sets the expiry date.
      *
      * @param expiryDate the new date
-     * @throws InvalidProductException if null or unrealistic (before 2000 or over 20 years ahead)
+     * @throws InvalidProductException if null or outside the allowed range
      */
     public final void setExpiryDate(LocalDate expiryDate) {
-        if (expiryDate == null) {
-            throw new InvalidProductException("Perishable products need an expiry date.");
+        Objects.requireNonNull(expiryDate,
+                "Perishable products need an expiry date.");
+
+        LocalDate today = LocalDate.now();
+        LocalDate maximumDate = today.plusYears(MAX_EXPIRY_YEARS);
+
+        if (expiryDate.isBefore(MIN_EXPIRY_DATE)
+                || expiryDate.isAfter(maximumDate)) {
+            throw new InvalidProductException(
+                    "Expiry date is out of the allowed range.");
         }
-        if (expiryDate.isBefore(LocalDate.of(2000, 1, 1))
-                || expiryDate.isAfter(LocalDate.now().plusYears(20))) {
-            throw new InvalidProductException("Expiry date is out of the allowed range.");
-        }
+
         this.expiryDate = expiryDate;
     }
 
@@ -65,6 +80,8 @@ public class PerishableProduct extends Product {
 
     @Override
     public boolean isNearExpiry() {
-        return !isExpired() && !expiryDate.isAfter(LocalDate.now().plusDays(NEAR_EXPIRY_DAYS));
+        LocalDate today = LocalDate.now();
+        return !expiryDate.isBefore(today)
+                && !expiryDate.isAfter(today.plusDays(NEAR_EXPIRY_DAYS));
     }
 }
