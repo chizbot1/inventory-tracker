@@ -37,10 +37,14 @@ public final class CsvStorage {
         private final List<String> errors = new ArrayList<>();
 
         /** @return products read successfully. */
-        public List<Product> getProducts() { return products; }
+        public List<Product> getProducts() {
+            return products;
+        }
 
         /** @return one message per line that had to be skipped. */
-        public List<String> getErrors() { return errors; }
+        public List<String> getErrors() {
+            return errors;
+        }
     }
 
     /**
@@ -53,16 +57,45 @@ public final class CsvStorage {
      */
     public static void save(Path file, Collection<Product> products) throws IOException {
         Path absolute = file.toAbsolutePath();
-        Path temp = absolute.resolveSibling(absolute.getFileName() + ".tmp");
-        try (BufferedWriter out = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
+        Path parent = absolute.getParent();
+
+        if (parent == null) {
+            parent = Path.of(".").toAbsolutePath();
+        }
+
+        Files.createDirectories(parent);
+
+        Path temp = Files.createTempFile(
+                parent,
+                absolute.getFileName().toString(),
+                ".tmp");
+
+        try (BufferedWriter out =
+                     Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
             out.write(HEADER);
             out.newLine();
-            for (Product p : products) {
-                out.write(p.toCsvRow());
+
+            for (Product product : products) {
+                out.write(product.toCsvRow());
                 out.newLine();
             }
+        } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(temp);
+            throw e;
         }
-        Files.move(temp, absolute, StandardCopyOption.REPLACE_EXISTING);
+
+        try {
+            Files.move(
+                    temp,
+                    absolute,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (UnsupportedOperationException | IOException e) {
+            Files.move(
+                    temp,
+                    absolute,
+                    StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     /**
@@ -75,48 +108,106 @@ public final class CsvStorage {
     public static LoadResult load(Path file) throws IOException {
         LoadResult result = new LoadResult();
         Set<Integer> usedIds = new HashSet<>();
-        try (BufferedReader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+
+        try (BufferedReader in =
+                     Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             String line;
             int lineNo = 0;
+
             while ((line = in.readLine()) != null) {
                 lineNo++;
-                if (line.trim().isEmpty() || (lineNo == 1 && line.startsWith("type,"))) {
+
+                if (lineNo == 1) {
+                    line = line.replaceFirst("^\\uFEFF", "");
+                }
+
+                if (line.trim().isEmpty()
+                        || (lineNo == 1 && line.startsWith("type,"))) {
                     continue;
                 }
+
                 try {
-                    Product p = parseProduct(line);
-                    if (!usedIds.add(p.getId())) {
-                        throw new InvalidProductException("duplicate ID " + p.getId());
+                    Product product = parseProduct(line);
+
+                    if (!usedIds.add(product.getId())) {
+                        throw new InvalidProductException(
+                                "duplicate ID " + product.getId());
                     }
-                    result.products.add(p);
-                } catch (InvalidProductException | DateTimeParseException | NumberFormatException e) {
-                    result.errors.add("Line " + lineNo + ": " + e.getMessage());
+
+                    result.products.add(product);
+                } catch (InvalidProductException
+                         | DateTimeParseException
+                         | NumberFormatException e) {
+                    result.errors.add(
+                            "Line " + lineNo + ": " + e.getMessage());
                 }
             }
         }
+
         return result;
     }
 
     private static Product parseProduct(String line) {
-        List<String> f = splitLine(line);
-        if (f.size() != 8) {
-            throw new InvalidProductException("expected 8 columns but found " + f.size());
+        List<String> fields = splitLine(line);
+
+        if (fields.size() != 8) {
+            throw new InvalidProductException(
+                    "expected 8 columns but found " + fields.size());
         }
-        String type = f.get(0).trim();
-        int id = Integer.parseInt(f.get(1).trim());
-        String name = f.get(2);
-        String category = f.get(3);
-        double price = Double.parseDouble(f.get(4).trim());
-        int qty = Integer.parseInt(f.get(5).trim());
-        int threshold = Integer.parseInt(f.get(6).trim());
+
+        String type = fields.get(0).trim();
+        int id = Integer.parseInt(fields.get(1).trim());
+        String name = fields.get(2);
+        String category = fields.get(3);
+        double price = Double.parseDouble(fields.get(4).trim());
+        int quantity = Integer.parseInt(fields.get(5).trim());
+        int threshold = Integer.parseInt(fields.get(6).trim());
+
+        if (name == null || name.trim().isEmpty()) {
+            throw new InvalidProductException("name cannot be empty");
+        }
+
+        if (!Double.isFinite(price)) {
+            throw new InvalidProductException("price must be finite");
+        }
+
+        if (price < 0) {
+            throw new InvalidProductException("price cannot be negative");
+        }
+
+        if (quantity < 0) {
+            throw new InvalidProductException("quantity cannot be negative");
+        }
+
+        if (threshold < 0) {
+            throw new InvalidProductException(
+                    "low-stock threshold cannot be negative");
+        }
 
         if (type.equalsIgnoreCase("Perishable")) {
-            LocalDate expiry = LocalDate.parse(f.get(7).trim());
-            return new PerishableProduct(id, name, category, price, qty, threshold, expiry);
-        } else if (type.equalsIgnoreCase("Non-Perishable")) {
-            return new NonPerishableProduct(id, name, category, price, qty, threshold);
+            LocalDate expiry = LocalDate.parse(fields.get(7).trim());
+            return new PerishableProduct(
+                    id,
+                    name,
+                    category,
+                    price,
+                    quantity,
+                    threshold,
+                    expiry);
         }
-        throw new InvalidProductException("unknown product type \"" + type + "\"");
+
+        if (type.equalsIgnoreCase("Non-Perishable")) {
+            return new NonPerishableProduct(
+                    id,
+                    name,
+                    category,
+                    price,
+                    quantity,
+                    threshold);
+        }
+
+        throw new InvalidProductException(
+                "unknown product type \"" + type + "\"");
     }
 
     /**
@@ -126,9 +217,17 @@ public final class CsvStorage {
      * @return CSV-safe text
      */
     public static String escape(String value) {
-        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
+        if (value == null) {
+            return "";
+        }
+
+        if (value.contains(",")
+                || value.contains("\"")
+                || value.contains("\n")
+                || value.contains("\r")) {
             return "\"" + value.replace("\"", "\"\"") + "\"";
         }
+
         return value;
     }
 
@@ -137,35 +236,62 @@ public final class CsvStorage {
      *
      * @param line the raw line
      * @return the list of fields
-     * @throws InvalidProductException if a quote is never closed
+     * @throws InvalidProductException if a quote is never closed or is used incorrectly
      */
     static List<String> splitLine(String line) {
         List<String> fields = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inQuotes = false;
+        boolean quoteClosed = false;
+
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
+
             if (inQuotes) {
-                if (c == '"' && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                if (c == '"' && i + 1 < line.length()
+                        && line.charAt(i + 1) == '"') {
                     current.append('"');
                     i++;
                 } else if (c == '"') {
                     inQuotes = false;
+                    quoteClosed = true;
                 } else {
                     current.append(c);
                 }
-            } else if (c == '"') {
+
+                continue;
+            }
+
+            if (quoteClosed) {
+                if (c == ',') {
+                    fields.add(current.toString());
+                    current.setLength(0);
+                    quoteClosed = false;
+                } else if (!Character.isWhitespace(c)) {
+                    throw new InvalidProductException(
+                            "unexpected character after closing quotation mark");
+                }
+
+                continue;
+            }
+
+            if (c == '"' && current.length() == 0) {
                 inQuotes = true;
             } else if (c == ',') {
                 fields.add(current.toString());
                 current.setLength(0);
+            } else if (c == '"') {
+                throw new InvalidProductException(
+                        "unexpected quotation mark");
             } else {
                 current.append(c);
             }
         }
+
         if (inQuotes) {
             throw new InvalidProductException("unclosed quotation mark");
         }
+
         fields.add(current.toString());
         return fields;
     }
