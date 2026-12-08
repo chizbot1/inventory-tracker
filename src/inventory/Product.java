@@ -2,6 +2,7 @@ package inventory;
 
 import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Abstract base class for every item sold in the shop.
@@ -20,10 +21,13 @@ public abstract class Product {
 
     /** Longest allowed product name or category. */
     public static final int MAX_TEXT_LENGTH = 50;
+
     /** Largest allowed stock quantity. */
     public static final int MAX_QUANTITY = 1_000_000;
+
     /** Largest allowed unit price (in pesos). */
     public static final double MAX_PRICE = 1_000_000.0;
+
     /** Default quantity at or below which a product is considered "low stock". */
     public static final int DEFAULT_LOW_STOCK = 5;
 
@@ -45,11 +49,18 @@ public abstract class Product {
      * @param lowStockThreshold quantity at or below which a low-stock alert shows
      * @throws InvalidProductException if any value is out of range or invalid
      */
-    protected Product(int id, String name, String category, double price,
-                      int quantity, int lowStockThreshold) {
+    protected Product(
+            int id,
+            String name,
+            String category,
+            double price,
+            int quantity,
+            int lowStockThreshold) {
         if (id <= 0) {
-            throw new InvalidProductException("Product ID must be a positive number.");
+            throw new InvalidProductException(
+                    "Product ID must be a positive number.");
         }
+
         this.id = id;
         setName(name);
         setCategory(category);
@@ -122,36 +133,50 @@ public abstract class Product {
      */
     public String toCsvRow() {
         LocalDate expiry = getExpiryDate();
-        return String.join(",",
+
+        return String.join(
+                ",",
                 CsvStorage.escape(getType()),
-                String.valueOf(id),
+                Integer.toString(id),
                 CsvStorage.escape(name),
                 CsvStorage.escape(category),
                 String.format(Locale.ROOT, "%.2f", price),
-                String.valueOf(quantity),
-                String.valueOf(lowStockThreshold),
+                Integer.toString(quantity),
+                Integer.toString(lowStockThreshold),
                 expiry == null ? "" : expiry.toString());
     }
 
     // ------------------------------------------------------------------ getters
 
     /** @return the unique id. */
-    public int getId() { return id; }
+    public int getId() {
+        return id;
+    }
 
     /** @return the product name. */
-    public String getName() { return name; }
+    public String getName() {
+        return name;
+    }
 
     /** @return the category. */
-    public String getCategory() { return category; }
+    public String getCategory() {
+        return category;
+    }
 
     /** @return the unit price. */
-    public double getPrice() { return price; }
+    public double getPrice() {
+        return price;
+    }
 
     /** @return the units in stock. */
-    public int getQuantity() { return quantity; }
+    public int getQuantity() {
+        return quantity;
+    }
 
     /** @return the low-stock threshold. */
-    public int getLowStockThreshold() { return lowStockThreshold; }
+    public int getLowStockThreshold() {
+        return lowStockThreshold;
+    }
 
     // ------------------------------------------------------------------ validating setters
 
@@ -182,13 +207,19 @@ public abstract class Product {
      * @throws InvalidProductException if not a number, negative or above the maximum
      */
     public final void setPrice(double price) {
-        if (Double.isNaN(price) || Double.isInfinite(price)) {
-            throw new InvalidProductException("Price must be a valid number.");
+        if (!Double.isFinite(price)) {
+            throw new InvalidProductException(
+                    "Price must be a valid number.");
         }
+
         if (price < 0 || price > MAX_PRICE) {
             throw new InvalidProductException(
-                    String.format("Price must be between 0 and %,.0f.", MAX_PRICE));
+                    String.format(
+                            Locale.ROOT,
+                            "Price must be between 0 and %,.0f.",
+                            MAX_PRICE));
         }
+
         this.price = Math.round(price * 100.0) / 100.0;
     }
 
@@ -201,8 +232,12 @@ public abstract class Product {
     public final void setQuantity(int quantity) {
         if (quantity < 0 || quantity > MAX_QUANTITY) {
             throw new InvalidProductException(
-                    String.format("Quantity must be between 0 and %,d.", MAX_QUANTITY));
+                    String.format(
+                            Locale.ROOT,
+                            "Quantity must be between 0 and %,d.",
+                            MAX_QUANTITY));
         }
+
         this.quantity = quantity;
     }
 
@@ -215,28 +250,66 @@ public abstract class Product {
     public final void setLowStockThreshold(int threshold) {
         if (threshold < 0 || threshold > MAX_QUANTITY) {
             throw new InvalidProductException(
-                    String.format("Low-stock level must be between 0 and %,d.", MAX_QUANTITY));
+                    String.format(
+                            Locale.ROOT,
+                            "Low-stock level must be between 0 and %,d.",
+                            MAX_QUANTITY));
         }
+
         this.lowStockThreshold = threshold;
     }
 
     private static String cleanText(String text, String label) {
-        if (text == null || text.trim().isEmpty()) {
-            throw new InvalidProductException(label + " cannot be empty.");
+        String trimmed = text == null ? "" : text.trim();
+
+        if (trimmed.isEmpty()) {
+            throw new InvalidProductException(
+                    label + " cannot be empty.");
         }
-        String trimmed = text.trim();
+
         if (trimmed.length() > MAX_TEXT_LENGTH) {
             throw new InvalidProductException(
-                    label + " must be at most " + MAX_TEXT_LENGTH + " characters.");
+                    label + " must be at most "
+                            + MAX_TEXT_LENGTH
+                            + " characters.");
         }
+
         if (trimmed.matches("(?s).*\\R.*")) {
-            throw new InvalidProductException(label + " must be on a single line.");
+            throw new InvalidProductException(
+                    label + " must be on a single line.");
         }
+
         return trimmed;
     }
 
     @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+
+        if (!(other instanceof Product)) {
+            return false;
+        }
+
+        Product product = (Product) other;
+        return id == product.id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    @Override
     public String toString() {
-        return getType() + "[" + id + ", " + name + ", qty=" + quantity + "]";
+        return getType()
+                + "["
+                + id
+                + ", "
+                + name
+                + ", qty="
+                + quantity
+                + "]";
     }
 }
