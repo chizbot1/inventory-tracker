@@ -1,20 +1,19 @@
 package inventory;
 
-/**
- * Entry point for the inventory-tracker application.
- */
-public final class Main {
+import javafx.application.Application;
 
-    private Main() {
-        // utility entry-point class
-    }
+/**
+ * Program entry point. It only launches the JavaFX application; keeping it
+ * separate from {@link InventoryApp} lets the program also run from a plain jar.
+ */
+public class Main {
 
     /**
-     * Launches the JavaFX application.
+     * Starts the Small Retail Shop Inventory Tracker.
      *
-     * @param args command-line arguments
+     * @param args command-line arguments (not used)
      */
     public static void main(String[] args) {
-        InventoryApp.launch(args);
+        Application.launch(InventoryApp.class, args);
     }
 }
