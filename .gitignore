@@ -1,0 +1,16 @@
+# Java
+*.class
+
+# IDE metadata
+.idea/
+.vscode/
+.settings/
+
+# Build output
+bin/
+out/
+target/
+
+# Runtime inventory data and temporary writes
+inventory.csv
+*.tmp
